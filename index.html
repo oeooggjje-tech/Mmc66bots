@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>سجل طب الموصل الاحترافي</title>
+    
+    <!-- خطوط جوجل -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- مكاتب الأيقونات والرسوم -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Tajawal', 'sans-serif'] },
+                    colors: {
+                        ios: { blue: '#0A84FF', green: '#30D158', red: '#FF453A', orange: '#FF9F0A', purple: '#BF5AF2', teal: '#64D2FF', gray: '#8E8E93' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { 
+            -webkit-tap-highlight-color: transparent; 
+            overflow-x: hidden;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        .pro-input {
+            width: 100%; text-align: center; font-weight: 900; font-size: 22px;
+            border-radius: 16px; padding: 12px;
+            border: 2px solid transparent; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .pro-input:focus { border-color: #0A84FF; transform: scale(1.02); outline: none; }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; padding-bottom: env(safe-area-inset-bottom, 20px);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            z-index: 40; display: flex; justify-content: space-around;
+        }
+        
+        .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 12px 0; color: #8E8E93; transition: all 0.3s; cursor: pointer; }
+        .nav-item.active { color: #0A84FF; transform: translateY(-3px); }
+        
+        .sheet-overlay { background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity 0.4s; position: fixed; inset: 0; z-index: 50; }
+        .sheet-overlay.show { opacity: 1; pointer-events: auto; }
+        .bottom-sheet {
+            transform: translateY(100%); transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+            border-radius: 36px 36px 0 0; max-height: 92dvh; display: flex; flex-direction: column;
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 51;
+        }
+        .bottom-sheet.show { transform: translateY(0); }
+        .sheet-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 40px;}
+        
+        .btn-press:active { transform: scale(0.95); opacity: 0.8; }
+        
+        #dynamic-island {
+            position: fixed; top: 10px; left: 50%; transform: translateX(-50%) scale(0.8);
+            backdrop-filter: blur(10px); border-radius: 30px; padding: 10px 20px;
+            font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+            opacity: 0; pointer-events: none; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); z-index: 99999;
+        }
+        #dynamic-island.active { transform: translateX(-50%) scale(1); opacity: 1; top: 20px; }
+
+        .tab-page { display: none; animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .tab-page.active { display: block; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-white pb-24">
+
+    <!-- الإشعارات العلوية -->
+    <div id="dynamic-island" class="bg-black/80 text-white dark:bg-white/10 dark:border dark:border-white/10 shadow-lg">
+        <i id="island-icon" class="ph-fill ph-check-circle text-ios-green text-xl"></i><span id="island-text">تم</span>
+    </div>
+
+    <!-- Header -->
+    <header class="pt-12 px-5 pb-4 sticky top-0 z-30 bg-slate-50/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-800/50">
+        <div class="flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-[16px] bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
+                    <i class="ph-fill ph-stethoscope text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black leading-tight text-slate-900 dark:text-white">طب الموصل</h1>
+                    <p class="text-xs font-bold text-slate-500 dark:text-slate-400">النظام الأكاديمي الشامل</p>
+                </div>
+            </div>
+            <button onclick="toggleTheme()" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300 btn-press shadow-sm">
+                <i id="theme-icon" class="ph-fill ph-moon text-xl"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="px-5 mt-4 max-w-lg mx-auto w-full">
+        
+        <!-- ================= 1. تبويب السجل (المواد) ================= -->
+        <div id="tab-home" class="tab-page active space-y-4">
+            
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[28px] p-5 flex justify-between items-center relative overflow-hidden shadow-sm">
+                <div class="absolute right-0 top-0 w-1.5 h-full bg-gradient-to-b from-ios-blue to-ios-purple"></div>
+                <div>
+                    <p class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">المعدل التراكمي المبدئي</p>
+                    <div class="text-3xl font-black text-slate-900 dark:text-white" id="mini-gpa">0.00%</div>
+                </div>
+                <div class="w-14 h-14 rounded-full border-4 border-slate-100 dark:border-slate-800 flex items-center justify-center relative bg-slate-50 dark:bg-slate-950">
+                    <svg class="absolute inset-0 w-full h-full -rotate-90"><circle cx="28" cy="28" r="26" fill="none" stroke="currentColor" stroke-width="4" class="text-ios-blue" id="mini-progress" stroke-dasharray="163" stroke-dashoffset="163" style="transition: stroke-dashoffset 1s ease-out;"/></svg>
+                    <i class="ph-fill ph-trend-up text-xl text-ios-blue"></i>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-end mt-6 mb-2 px-1">
+                <h2 class="text-lg font-black text-slate-900 dark:text-white">المقررات الدراسية</h2>
+                <span class="text-xs font-bold text-slate-500 bg-slate-200/50 dark:bg-slate-800 px-2 py-1 rounded-lg">47 وحدة</span>
+            </div>
+
+            <div id="subjects-list" class="space-y-3">
+                <!-- توليد المواد -->
+            </div>
+        </div>
+
+        <!-- ================= 2. تبويب الإحصائيات ================= -->
+        <div id="tab-analytics" class="tab-page space-y-5">
+            <h2 class="text-2xl font-black px-2 mb-4 text-slate-900 dark:text-white">تحليل الأداء (مخطط بياني)</h2>
+            
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[28px] p-5 shadow-sm">
+                <h3 class="font-bold mb-4 flex items-center gap-2 text-slate-900 dark:text-white"><i class="ph-fill ph-chart-bar text-ios-blue text-xl"></i> مستوى كل مادة</h3>
+                <div class="w-full h-64 relative">
+                    <canvas id="myChart"></canvas>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] p-4 text-center shadow-sm">
+                    <div class="w-10 h-10 mx-auto rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-ios-green mb-2"><i class="ph-bold ph-arrow-up text-xl"></i></div>
+                    <div class="text-[10px] font-bold text-slate-500">أعلى مادة</div>
+                    <div id="stat-high-sub" class="font-black text-sm mt-1 truncate text-slate-900 dark:text-white">-</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] p-4 text-center shadow-sm">
+                    <div class="w-10 h-10 mx-auto rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-ios-red mb-2"><i class="ph-bold ph-arrow-down text-xl"></i></div>
+                    <div class="text-[10px] font-bold text-slate-500">أقل مادة</div>
+                    <div id="stat-low-sub" class="font-black text-sm mt-1 truncate text-slate-900 dark:text-white">-</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 3. تبويب الهدف الذكي ================= -->
+        <div id="tab-target" class="tab-page space-y-5">
+            <h2 class="text-2xl font-black px-2 mb-2 text-slate-900 dark:text-white">حاسبة الهدف الذكية 🎯</h2>
+            <p class="text-sm font-bold text-slate-500 px-2 mb-6 leading-relaxed">حدد معدلك الذي تطمح إليه، وسنحسب لك بدقة كم درجة تحتاج في كل مادة للوصول إليه.</p>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[28px] p-6 text-center shadow-sm">
+                <label class="block text-sm font-bold text-ios-gray mb-4">هدفي للمعدل التراكمي (%)</label>
+                <div class="flex items-center justify-center gap-4 mb-4">
+                    <button onclick="changeTarget(-1)" class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl font-bold btn-press text-slate-700 dark:text-white"><i class="ph-bold ph-minus"></i></button>
+                    <input type="number" id="target-input" value="85" class="w-24 text-center font-black text-4xl bg-transparent text-slate-900 dark:text-white focus:outline-none border-b-2 border-ios-blue/30 pb-2" readonly>
+                    <button onclick="changeTarget(1)" class="w-12 h-12 rounded-full bg-ios-blue flex items-center justify-center text-white text-xl font-bold btn-press shadow-lg shadow-blue-500/30"><i class="ph-bold ph-plus"></i></button>
+                </div>
+                <div class="mb-6"><span id="target-word-badge" class="text-xs font-black px-3 py-1 rounded-full bg-green-100 text-ios-green">جيد جداً</span></div>
+
+                <button onclick="calculateTarget()" class="w-full bg-ios-blue text-white font-bold py-4 rounded-[20px] btn-press shadow-md">كيف أصل لهدفي؟</button>
+            </div>
+
+            <div id="target-result" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] p-5 hidden shadow-sm">
+                <div id="target-msg" class="text-center font-bold text-sm mb-4 leading-relaxed pb-4 border-b border-slate-100 dark:border-slate-800"></div>
+                <!-- التوزيع الدقيق للمواد -->
+                <div id="target-breakdown" class="space-y-2 mt-2"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Navigation Bottom Bar -->
+    <nav class="bottom-nav bg-white/90 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800">
+        <div class="nav-item active" onclick="switchMainTab('home', this)"><i class="ph-fill ph-house text-2xl mb-1"></i><span class="text-[10px] font-bold">السجل</span></div>
+        <div class="nav-item" onclick="switchMainTab('analytics', this)"><i class="ph-fill ph-chart-bar text-2xl mb-1"></i><span class="text-[10px] font-bold">تحليل</span></div>
+        <div class="nav-item" onclick="switchMainTab('target', this)"><i class="ph-fill ph-target text-2xl mb-1"></i><span class="text-[10px] font-bold">الهدف</span></div>
+        <div class="nav-item" onclick="prepareBotReport()"><i class="ph-fill ph-files text-2xl mb-1 text-ios-purple"></i><span class="text-[10px] font-bold text-ios-purple">النتيجة</span></div>
+    </nav>
+
+    <!-- ================= Bottom Sheet: تفاصيل المادة ================= -->
+    <div id="sheet-overlay" class="sheet-overlay" onclick="closeSheet()"></div>
+    
+    <div id="subject-sheet" class="bottom-sheet bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
+        <div class="sheet-handle"></div>
+        
+        <div class="px-6 pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0 flex items-center gap-4 bg-slate-50 dark:bg-slate-950">
+            <div id="sub-sheet-icon-wrap" class="w-16 h-16 rounded-[20px] flex items-center justify-center text-white shadow-md shrink-0">
+                <i id="sub-sheet-icon" class="text-3xl"></i>
+            </div>
+            <div class="flex-1">
+                <h2 id="sub-sheet-title" class="text-2xl font-black leading-tight text-slate-900 dark:text-white">المادة</h2>
+                <div class="flex items-center justify-between mt-1">
+                    <p id="sub-sheet-units" class="text-xs font-bold text-slate-500">الوحدات: -</p>
+                    <span id="sub-sheet-grade-word" class="text-[10px] font-black px-2 py-0.5 rounded-md"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sheet-scroll px-5 py-6 space-y-6">
+            
+            <!-- المُرشد التنبؤي الذكي -->
+            <div id="ai-guide" class="rounded-[24px] p-5 border transition-all duration-300 flex flex-col gap-3">
+                <div class="flex items-center gap-3">
+                    <div id="ai-icon-bg" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"><i id="ai-icon" class="text-xl"></i></div>
+                    <h3 class="font-black text-sm text-slate-900 dark:text-white" id="ai-title">المرشد الأكاديمي الذكي</h3>
+                </div>
+                <p id="ai-message" class="text-sm font-bold leading-relaxed text-slate-700 dark:text-slate-300"></p>
+                <div id="ai-breakdown" class="flex flex-wrap gap-2 mt-2 hidden"></div>
+            </div>
+
+            <!-- الحقول الديناميكية -->
+            <div id="fields-container" class="space-y-6"></div>
+
+            <!-- النتيجة الكلية للمادة -->
+            <div class="bg-white dark:bg-slate-900 rounded-[24px] p-5 flex justify-between items-center border border-slate-200 dark:border-slate-800 shadow-sm">
+                <span class="font-bold text-slate-500">مجموع المادة الكلي:</span>
+                <div class="text-right">
+                    <span id="sub-sheet-total" class="text-4xl font-black text-slate-900 dark:text-white">0</span>
+                    <span class="text-lg font-bold text-slate-400">/100</span>
+                </div>
+            </div>
+            
+            <button onclick="closeSheet()" class="w-full bg-ios-blue text-white font-black py-4 rounded-[20px] btn-press shadow-md mt-4">
+                حفظ وإغلاق
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= Bottom Sheet: التقرير النهائي للنتيجة ================= -->
+    <div id="report-sheet" class="bottom-sheet bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
+        <div class="sheet-handle"></div>
+        <div class="sheet-scroll">
+            <div class="px-6 pb-6 pt-2 text-center shrink-0 border-b border-slate-100 dark:border-slate-800">
+                <div class="w-20 h-20 mx-auto rounded-[24px] bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30 mb-4">
+                    <i class="ph-fill ph-certificate text-4xl"></i>
+                </div>
+                <h2 class="text-2xl font-black mb-1 text-slate-900 dark:text-white">النتيجة التراكمية</h2>
+                <div id="report-overall-word" class="inline-block px-5 py-1.5 rounded-full text-sm font-black mt-2"></div>
+            </div>
+            
+            <div class="px-5 py-6 bg-slate-50 dark:bg-slate-900 space-y-4">
+                
+                <div class="bg-white dark:bg-slate-950 rounded-[24px] p-5 shadow-sm border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-[14px] bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center"><i class="ph-fill ph-percent text-2xl text-ios-blue"></i></div>
+                        <div>
+                            <div class="text-sm font-bold text-ios-gray">المعدل المئوي (المرحلة):</div>
+                        </div>
+                    </div>
+                    <div id="report-percent" class="text-2xl font-black text-ios-blue">-%</div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-950 rounded-[24px] p-5 shadow-sm border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-[14px] bg-purple-50 dark:bg-purple-900/30 flex items-center justify-center"><i class="ph-fill ph-star text-2xl text-ios-purple"></i></div>
+                        <div>
+                            <div class="text-sm font-bold text-ios-gray">المعدل التراكمي من 5:</div>
+                            <div class="text-[10px] text-slate-400">نظام الـ GPA المعتمد</div>
+                        </div>
+                    </div>
+                    <div id="report-gpa5" class="text-3xl font-black text-ios-purple">-</div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-950 rounded-[24px] p-5 shadow-sm border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-[14px] bg-green-50 dark:bg-green-900/30 flex items-center justify-center"><i class="ph-fill ph-trend-up text-2xl text-ios-green"></i></div>
+                        <div>
+                            <div class="text-sm font-bold text-ios-gray">الإضافة للتراكمي الكلي:</div>
+                            <div class="text-[10px] text-slate-400">حصة الـ 5% للمرحلة 2</div>
+                        </div>
+                    </div>
+                    <div id="report-contrib" class="text-2xl font-black text-ios-green">-%</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-6 pb-8 pt-4 bg-white dark:bg-slate-950 shrink-0" style="padding-bottom: env(safe-area-inset-bottom, 20px);">
+            <button id="send-bot-btn" onclick="sendToTelegramBot()" class="w-full bg-ios-blue text-white font-black py-4 rounded-[20px] btn-press shadow-md flex justify-center items-center gap-2">
+                <i id="send-btn-icon" class="ph-bold ph-telegram-logo text-2xl"></i> <span id="send-btn-text">إرسال التقرير للبوت</span>
+            </button>
+            <button onclick="closeSheet()" class="w-full mt-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white font-bold py-4 rounded-[20px] btn-press">
+                إغلاق
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // إعداد تيليجرام
+        const tg = window.Telegram.WebApp;
+        tg.expand(); tg.ready();
+        const BOT_TOKEN = "8591466641:AAGyoaWOMPwlWHdqWmoXp8EGcPemkKACUpQ";
+
+        // هيكلية المواد
+        const subjects = [
+            { id: 'physio', name: 'الفسلجة', units: 13, icon: 'activity', color: '#FF3B30', fields: [ { id: 'mid_prac', label: 'المد العملي', max: 10, type: 'mid' }, { id: 'mid_theo', label: 'المد النظري', max: 30, type: 'mid' }, { id: 'quiz', label: 'كويز', max: 5, type: 'mid' }, { id: 'fin_prac', label: 'فاينل عملي', max: 10, type: 'final' }, { id: 'fin_theo', label: 'فاينل نظري', max: 45, type: 'final' } ] },
+            { id: 'anatomy', name: 'التشريح', units: 8, icon: 'bone', color: '#007AFF', fields: [ { id: 'mid_prac', label: 'المد العملي', max: 10, type: 'mid' }, { id: 'mid_theo', label: 'المد النظري', max: 20, type: 'mid' }, { id: 'fin_prac', label: 'فاينل عملي', max: 20, type: 'final' }, { id: 'fin_theo', label: 'فاينل نظري', max: 50, type: 'final' } ] },
+            { id: 'biochem', name: 'الكيمياء', units: 8, icon: 'flask', color: '#FF9500', fields: [ { id: 'mid_prac', label: 'المد العملي', max: 15, type: 'mid' }, { id: 'mid_theo', label: 'المد النظري', max: 20, type: 'mid' }, { id: 'fin_prac', label: 'فاينل عملي', max: 15, type: 'final' }, { id: 'fin_theo', label: 'فاينل نظري', max: 50, type: 'final' } ] },
+            { id: 'histo', name: 'الأنسجة', units: 6, icon: 'microscope', color: '#5856D6', fields: [ { id: 'mid_prac', label: 'المد العملي', max: 10, type: 'mid' }, { id: 'mid_theo', label: 'المد النظري', max: 20, type: 'mid' }, { id: 'fin_prac', label: 'فاينل عملي', max: 20, type: 'final' }, { id: 'fin_theo', label: 'فاينل نظري', max: 50, type: 'final' } ] },
+            { id: 'arabic', name: 'اللغة العربية', units: 4, icon: 'text-aa', color: '#34C759', fields: [ { id: 'mid', label: 'المد', max: 40, type: 'mid' }, { id: 'final', label: 'الفاينل', max: 60, type: 'final' } ] },
+            { id: 'embryo', name: 'الأجنة', units: 2, icon: 'baby', color: '#FF453A', fields: [ { id: 'mid', label: 'المد', max: 40, type: 'mid' }, { id: 'final', label: 'الفاينل', max: 60, type: 'final' } ] },
+            { id: 'crimes', name: 'جرائم البعث', units: 2, icon: 'gavel', color: '#FF9F0A', fields: [ { id: 'mid', label: 'المد', max: 40, type: 'mid' }, { id: 'final', label: 'الفاينل', max: 60, type: 'final' } ] },
+            { id: 'ethics', name: 'أخلاقيات الطب', units: 2, icon: 'scales', color: '#8E8E93', fields: [ { id: 'mid', label: 'المد', max: 30, type: 'mid' }, { id: 'final', label: 'الفاينل', max: 70, type: 'final' } ] },
+            { id: 'computer', name: 'الحاسبات', units: 2, icon: 'desktop', color: '#64D2FF', fields: [ { id: 'semester', label: 'فصلي', max: 10, type: 'mid' }, { id: 'mid', label: 'المد', max: 20, type: 'mid' }, { id: 'final', label: 'الفاينل', max: 70, type: 'final' } ] }
+        ];
+
+        const TOTAL_UNITS = 47;
+        let db = JSON.parse(localStorage.getItem('mosul_med_pro')) || {};
+        let currentSubId = null;
+        let myChart = null;
+
+        subjects.forEach(sub => {
+            if(!db[sub.id]) { db[sub.id] = {}; sub.fields.forEach(f => db[sub.id][f.id] = ''); }
+        });
+
+        // ================= الإشعارات والثيم =================
+        function showNotification(msg, icon) {
+            const island = document.getElementById('dynamic-island');
+            document.getElementById('island-icon').className = `ph-fill ${icon} text-ios-green text-xl`;
+            document.getElementById('island-text').innerText = msg;
+            island.classList.add('active'); setTimeout(() => island.classList.remove('active'), 2500);
+        }
+
+        function initTheme() {
+            let isDark = tg.colorScheme ? tg.colorScheme === 'dark' : (localStorage.getItem('ios_theme') ? localStorage.getItem('ios_theme') === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+            applyTheme(isDark);
+        }
+
+        function toggleTheme() {
+            applyTheme(!document.documentElement.classList.contains('dark'));
+        }
+
+        function applyTheme(isDark) {
+            if (isDark) {
+                document.documentElement.classList.add('dark'); localStorage.setItem('ios_theme', 'dark');
+                document.getElementById('theme-icon').className = 'ph-fill ph-sun text-ios-orange text-xl';
+                if(tg.setHeaderColor) tg.setHeaderColor('#020617'); if(tg.setBackgroundColor) tg.setBackgroundColor('#020617');
+            } else {
+                document.documentElement.classList.remove('dark'); localStorage.setItem('ios_theme', 'light');
+                document.getElementById('theme-icon').className = 'ph-fill ph-moon text-xl';
+                if(tg.setHeaderColor) tg.setHeaderColor('#f8fafc'); if(tg.setBackgroundColor) tg.setBackgroundColor('#f8fafc');
+            }
+            if(myChart) renderChart();
+        }
+
+        initTheme();
+
+        function switchMainTab(tabId, el) {
+            document.querySelectorAll('.tab-page').forEach(e => e.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active'));
+            el.classList.add('active');
+            window.scrollTo({top: 0});
+            if(tabId === 'analytics') renderChart();
+        }
+
+        // التقديرات القياسية
+        function getGradeWord(score) {
+            if(score === 0) return {w: '-', c: 'bg-slate-100 text-slate-500 dark:bg-slate-800'};
+            if(score >= 90) return {w: 'امتياز', c: 'bg-blue-100 text-ios-blue dark:bg-blue-900/30'};
+            if(score >= 80) return {w: 'جيد جداً', c: 'bg-green-100 text-ios-green dark:bg-green-900/30'};
+            if(score >= 70) return {w: 'جيد', c: 'bg-orange-100 text-ios-orange dark:bg-orange-900/30'};
+            if(score >= 60) return {w: 'متوسط', c: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'};
+            if(score >= 50) return {w: 'مقبول', c: 'bg-purple-100 text-ios-purple dark:bg-purple-900/30'};
+            return {w: 'راسب', c: 'bg-red-100 text-ios-red dark:bg-red-900/30'};
+        }
+
+        function getSubjectTotal(id) {
+            return Object.values(db[id]).reduce((sum, val) => sum + (val === '' ? 0 : parseInt(val)), 0);
+        }
+
+        function calculateOverallGPA() {
+            let totalWeighted = 0;
+            subjects.forEach(sub => totalWeighted += (getSubjectTotal(sub.id) * sub.units));
+            return totalWeighted / TOTAL_UNITS;
+        }
+
+        // ================= الصفحة الرئيسية =================
+        function renderHome() {
+            const list = document.getElementById('subjects-list');
+            list.innerHTML = '';
+            
+            subjects.forEach(sub => {
+                const total = getSubjectTotal(sub.id);
+                const gradeInfo = getGradeWord(total);
+                
+                const dashArray = 125; 
+                const offset = dashArray - (dashArray * total / 100);
+
+                list.innerHTML += `
+                    <div onclick="openSubject('${sub.id}')" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] p-4 flex items-center justify-between cursor-pointer btn-press shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="w-14 h-14 rounded-full flex items-center justify-center relative bg-slate-50 dark:bg-slate-950">
+                                <svg class="absolute inset-0 w-full h-full -rotate-90"><circle cx="28" cy="28" r="20" fill="none" stroke="${sub.color}" stroke-width="4" stroke-dasharray="${dashArray}" stroke-dashoffset="${offset}" stroke-linecap="round" class="transition-all duration-1000"/></svg>
+                                <i class="ph-fill ph-${sub.icon} text-xl" style="color:${sub.color}"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-black text-lg text-slate-900 dark:text-white">${sub.name}</h3>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="text-[10px] font-bold text-slate-500">${sub.units} وحدات</span>
+                                    <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${gradeInfo.c}">${gradeInfo.w}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-2xl font-black" style="color:${total>=50 ? sub.color : '#8E8E93'}">${total}</div>
+                    </div>
+                `;
+            });
+
+            const gpa = calculateOverallGPA();
+            document.getElementById('mini-gpa').innerText = gpa > 0 ? `%${gpa.toFixed(2)}` : '0.00%';
+            document.getElementById('mini-progress').style.strokeDashoffset = 163 - (163 * gpa / 100);
+        }
+
+        // ================= تفاصيل المادة =================
+        function openSubject(id) {
+            currentSubId = id;
+            const sub = subjects.find(s => s.id === id);
+            
+            document.getElementById('sub-sheet-icon-wrap').style.backgroundColor = sub.color;
+            document.getElementById('sub-sheet-icon').className = `ph-fill ph-${sub.icon}`;
+            document.getElementById('sub-sheet-title').innerText = sub.name;
+            document.getElementById('sub-sheet-units').innerText = `المقرر: ${sub.units} وحدات`;
+
+            const container = document.getElementById('fields-container');
+            container.innerHTML = '';
+            
+            let midFields = '', finalFields = '';
+            
+            sub.fields.forEach(f => {
+                const val = db[id][f.id];
+                const inputHtml = `
+                    <div class="relative">
+                        <label class="block text-[11px] font-bold text-slate-500 mb-2 pl-2">${f.label}</label>
+                        <input type="number" id="f_${f.id}" value="${val}" placeholder="من ${f.max}" class="pro-input bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white" oninput="handleInput('${f.id}', ${f.max}, this)">
+                        <span class="absolute top-10 left-3 text-[10px] font-black text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-lg">${f.max}</span>
+                    </div>
+                `;
+                if(f.type === 'mid') midFields += inputHtml; else finalFields += inputHtml;
+            });
+
+            container.innerHTML = `
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-[24px] border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <h4 class="text-xs font-black text-ios-blue mb-4 flex items-center gap-2"><i class="ph-bold ph-pencil-simple"></i> السعي (أعمال السنة)</h4>
+                    <div class="grid grid-cols-2 gap-4">${midFields}</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-[24px] border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <h4 class="text-xs font-black text-ios-purple mb-4 flex items-center gap-2"><i class="ph-bold ph-exam"></i> الامتحانات النهائية</h4>
+                    <div class="grid grid-cols-2 gap-4">${finalFields}</div>
+                </div>
+            `;
+
+            updateSubjectState();
+            document.getElementById('sheet-overlay').classList.add('show');
+            document.getElementById('subject-sheet').classList.add('show');
+        }
+
+        function handleInput(fieldId, max, el) {
+            let val = parseInt(el.value);
+            if (isNaN(val)) val = '';
+            if (val !== '' && val > max) { val = max; el.value = max; showNotification(`الحد الأقصى هو ${max}`, 'ph-warning-circle'); }
+            if (val !== '' && val < 0) { val = 0; el.value = 0; }
+
+            db[currentSubId][fieldId] = val;
+            localStorage.setItem('mosul_med_pro', JSON.stringify(db));
+            
+            updateSubjectState();
+            renderHome();
+        }
+
+        // ================= المرشد الذكي =================
+        function updateSubjectState() {
+            const sub = subjects.find(s => s.id === currentSubId);
+            const total = getSubjectTotal(currentSubId);
+            document.getElementById('sub-sheet-total').innerText = total;
+            
+            const gradeInfo = getGradeWord(total);
+            const gw = document.getElementById('sub-sheet-grade-word');
+            gw.innerText = gradeInfo.w; gw.className = `text-[11px] font-black px-3 py-1 rounded-lg ${gradeInfo.c}`;
+
+            let currentSum = 0, maxEmptySum = 0;
+            let emptyFields = []; let allFinalsEntered = true;
+
+            sub.fields.forEach(f => {
+                const val = db[currentSubId][f.id];
+                if (val !== '') currentSum += parseInt(val);
+                else {
+                    maxEmptySum += f.max; emptyFields.push({name: f.label, max: f.max});
+                    if(f.type === 'final') allFinalsEntered = false;
+                }
+            });
+
+            const needed = 50 - currentSum;
+            const guide = document.getElementById('ai-guide');
+            const iconBg = document.getElementById('ai-icon-bg');
+            const icon = document.getElementById('ai-icon');
+            const msg = document.getElementById('ai-message');
+            const breakdown = document.getElementById('ai-breakdown');
+            breakdown.innerHTML = ''; breakdown.classList.add('hidden');
+
+            if (emptyFields.length === 0 || allFinalsEntered) {
+                if (total >= 50) {
+                    guide.className = "rounded-[24px] p-5 border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800/50";
+                    iconBg.className = "w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-green-200 dark:bg-green-800 text-ios-green";
+                    icon.className = "ph-fill ph-party text-2xl";
+                    msg.innerHTML = `مبارك! أنت ناجح في ${sub.name} بمجموع <span class="font-black text-lg">${total}</span>.`;
+                    if(total >= 80) confetti({ particleCount: 50, spread: 60, origin: { y: 0.9 }, zIndex: 100000 });
+                } else {
+                    guide.className = "rounded-[24px] p-5 border bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800/50";
+                    iconBg.className = "w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-red-200 dark:bg-red-800 text-ios-red";
+                    icon.className = "ph-fill ph-warning-octagon text-2xl";
+                    msg.innerHTML = `مجموعك الكلي هو ${total}. للأسف، النتيجة رسوب.`;
+                }
+            } else {
+                if (needed <= 0) {
+                    guide.className = "rounded-[24px] p-5 border bg-ios-blue/10 border-ios-blue/30 dark:bg-ios-blue/20 dark:border-ios-blue/50";
+                    iconBg.className = "w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-ios-blue text-white";
+                    icon.className = "ph-fill ph-shield-check text-2xl";
+                    msg.innerHTML = `سعيك المضمون حالياً هو <span class="font-black text-lg">${currentSum}</span>. أنت <b>ناجح</b> حتى لو لم تمتحن الباقي!`;
+                } else if (needed > maxEmptySum) {
+                    guide.className = "rounded-[24px] p-5 border bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800/50";
+                    iconBg.className = "w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-ios-red text-white";
+                    icon.className = "ph-fill ph-skull text-2xl";
+                    msg.innerHTML = `تحتاج إلى <span class="font-black">${needed}</span> درجة للنجاح، ولكن المتبقي المتاح هو ${maxEmptySum} فقط. <b>مستحيل رياضياً.</b>`;
+                } else {
+                    guide.className = "rounded-[24px] p-5 border bg-orange-50 border-orange-200 dark:bg-orange-900/20 dark:border-orange-800/50";
+                    iconBg.className = "w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-ios-orange text-white";
+                    icon.className = "ph-fill ph-target text-2xl";
+                    msg.innerHTML = `لتصل للنجاح، تحتاج إلى <span class="font-black text-xl text-ios-orange bg-white dark:bg-black px-2 py-0.5 rounded-lg border border-orange-200 dark:border-orange-800">${needed}</span> درجة.`;
+                    
+                    breakdown.classList.remove('hidden');
+                    let bdHtml = '<span class="text-[10px] w-full block text-slate-500 mt-1 mb-1">تستطيع جمعها من الحقول المتبقية:</span>';
+                    emptyFields.forEach(f => {
+                        bdHtml += `<span class="bg-white dark:bg-slate-800 text-[10px] font-bold px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">${f.name} <span class="text-ios-blue">(من ${f.max})</span></span>`;
+                    });
+                    breakdown.innerHTML = bdHtml;
+                }
+            }
+        }
+
+        // ================= حاسبة الهدف (معدلة لتفصيل كل مادة) =================
+        let targetGPA = 85;
+        function updateTargetBadge() {
+            const gradeInfo = getGradeWord(targetGPA);
+            const badge = document.getElementById('target-word-badge');
+            badge.innerText = gradeInfo.w;
+            badge.className = `text-xs font-black px-3 py-1 rounded-full ${gradeInfo.c}`;
+        }
+
+        function changeTarget(val) {
+            targetGPA += val;
+            if(targetGPA > 100) targetGPA = 100; if(targetGPA < 50) targetGPA = 50;
+            document.getElementById('target-input').value = targetGPA;
+            updateTargetBadge();
+        }
+
+        function calculateTarget() {
+            let currentWeightedSum = 0;
+            let maxRemainingWeighted = 0;
+
+            subjects.forEach(sub => {
+                let currentSubTotal = 0;
+                let maxSubEmpty = 0;
+                sub.fields.forEach(f => {
+                    const val = db[sub.id][f.id];
+                    if(val !== '') currentSubTotal += parseInt(val); else maxSubEmpty += f.max;
+                });
+                currentWeightedSum += (currentSubTotal * sub.units);
+                maxRemainingWeighted += (maxSubEmpty * sub.units);
+            });
+
+            const targetWeightedSum = targetGPA * TOTAL_UNITS;
+            const neededWeighted = targetWeightedSum - currentWeightedSum;
+
+            const resDiv = document.getElementById('target-result');
+            const msg = document.getElementById('target-msg');
+            const breakdown = document.getElementById('target-breakdown');
+            resDiv.classList.remove('hidden');
+            breakdown.innerHTML = '';
+
+            if (neededWeighted <= 0) {
+                msg.innerHTML = `<span class="text-ios-green text-lg">أنت بالفعل حققت أو تجاوزت هذا الهدف! 🎉</span>`;
+            } else if (neededWeighted > maxRemainingWeighted) {
+                msg.innerHTML = `<span class="text-ios-red text-lg">صعب جداً 😔</span><br><span class="text-slate-500 font-normal">حتى لو حصلت على درجات كاملة في المتبقي، لن تصل لـ ${targetGPA}%.</span>`;
+            } else {
+                // حساب النسبة المتبقية لتوزيعها على المواد
+                const ratio = neededWeighted / maxRemainingWeighted;
+                
+                msg.innerHTML = `<span class="text-ios-blue text-lg">الهدف ممكن جداً! 🚀</span><br><span class="text-slate-600 dark:text-slate-300 font-normal mt-2 block">للوصول لـ ${targetGPA}%، تحتاج تقريباً للحصول على <b class="text-ios-blue">${Math.ceil(ratio * 100)}%</b> من درجات الحقول المتبقية لكل مادة:</span>`;
+                
+                // تفصيل الدرجات لكل مادة
+                let bdHtml = '<div class="mt-4 space-y-2 text-right">';
+                subjects.forEach(sub => {
+                    let maxSubEmpty = 0;
+                    sub.fields.forEach(f => { if(db[sub.id][f.id] === '') maxSubEmpty += f.max; });
+                    
+                    if(maxSubEmpty > 0) {
+                        let neededHere = Math.ceil(maxSubEmpty * ratio);
+                        bdHtml += `
+                            <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-[16px] flex justify-between items-center border border-slate-100 dark:border-slate-700">
+                                <span class="font-bold text-sm flex items-center gap-2"><div class="w-3 h-3 rounded-full shadow-sm" style="background:${sub.color}"></div> ${sub.name}</span>
+                                <span class="text-base font-black text-ios-blue">${neededHere} <span class="text-xs text-slate-400 font-bold ml-1">من ${maxSubEmpty}</span></span>
+                            </div>
+                        `;
+                    }
+                });
+                bdHtml += '</div>';
+                breakdown.innerHTML = bdHtml;
+            }
+        }
+
+        // ================= الإحصائيات (Bar Chart) =================
+        function renderChart() {
+            const ctx = document.getElementById('myChart').getContext('2d');
+            if(myChart) myChart.destroy();
+
+            // استخدام الكلمة الأخيرة من اسم المادة ليكون الرسم البياني أنظف
+            const labels = subjects.map(s => s.name.split(' ').slice(-1));
+            const data = subjects.map(s => getSubjectTotal(s.id));
+            const colors = subjects.map(s => s.color);
+
+            let highSub = {n: '-', v: -1}, lowSub = {n: '-', v: 101};
+            subjects.forEach(s => {
+                const tot = getSubjectTotal(s.id);
+                if(tot > 0) { 
+                    if(tot > highSub.v) { highSub.v = tot; highSub.n = s.name; }
+                    if(tot < lowSub.v) { lowSub.v = tot; lowSub.n = s.name; }
+                }
+            });
+
+            document.getElementById('stat-high-sub').innerText = highSub.v > -1 ? `${highSub.n} (${highSub.v})` : '-';
+            document.getElementById('stat-low-sub').innerText = lowSub.v < 101 ? `${lowSub.n} (${lowSub.v})` : '-';
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+            const textColor = isDark ? '#8E8E93' : '#8E8E93';
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderRadius: 8,
+                        barThickness: 16
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { max: 100, beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor, font: {family: 'Tajawal', weight: 'bold'} } },
+                        x: { grid: { display: false }, ticks: { color: textColor, font: {family: 'Tajawal', weight: 'bold', size: 10} } }
+                    },
+                    animation: { duration: 1000, easing: 'easeOutQuart' }
+                }
+            });
+        }
+
+        // ================= الإرسال لتيليجرام + التقرير =================
+        function prepareBotReport() {
+            let totalWeighted = 0; let count = 0;
+            subjects.forEach(sub => {
+                const total = getSubjectTotal(sub.id);
+                if(total > 0) { totalWeighted += (total * sub.units); count++; }
+            });
+
+            if(count === 0) { showNotification("لم تدخل أي درجة بعد!", "ph-warning-circle"); return; }
+
+            const percent = totalWeighted / TOTAL_UNITS;
+            const gpa5 = percent / 20; // حساب الـ GPA من 5 (مثلاً 90% = 4.5)
+            const contrib = percent * 0.05;
+
+            const gw = getGradeWord(percent);
+            
+            document.getElementById('report-percent').innerText = `${percent.toFixed(2)}%`;
+            document.getElementById('report-gpa5').innerText = gpa5.toFixed(2);
+            document.getElementById('report-contrib').innerText = `${contrib.toFixed(3)}%`;
+            
+            const badge = document.getElementById('report-overall-word');
+            badge.innerText = gw.w;
+            badge.className = `inline-block px-6 py-2 rounded-full text-base font-black mt-2 ${gw.c}`;
+
+            document.getElementById('sheet-overlay').classList.add('show');
+            document.getElementById('report-sheet').classList.add('show');
+        }
+
+        function sendToTelegramBot() {
+            const user = tg.initDataUnsafe?.user;
+            if (!user || !user.id) { showNotification("افتح التطبيق من البوت!", "ph-warning-circle"); return; }
+
+            const btn = document.getElementById('send-bot-btn');
+            document.getElementById('send-btn-icon').className = "ph-bold ph-spinner ph-spin text-2xl";
+            document.getElementById('send-btn-text').innerText = "جاري الإرسال...";
+            btn.style.opacity = '0.7'; btn.style.pointerEvents = 'none';
+
+            let text = "🎓 *سجل درجاتي الأكاديمي* (طب الموصل - م2)\n\n";
+            let totalWeighted = 0;
+
+            subjects.forEach(sub => {
+                const total = getSubjectTotal(sub.id);
+                totalWeighted += (total * sub.units);
+                const gw = getGradeWord(total).w;
+                let mark = total >= 50 ? "✅" : (total > 0 ? "❌" : "➖");
+                
+                text += `${mark} *${sub.name}* ( ${total}/100 ) - _${gw}_\n`;
+                let details = [];
+                sub.fields.forEach(f => {
+                    const v = db[sub.id][f.id];
+                    if(v !== '') details.push(`${f.label}: ${v}`);
+                });
+                if(details.length > 0) text += `   └ [ ${details.join(' | ')} ]\n`;
+            });
+
+            const percent = totalWeighted / TOTAL_UNITS;
+            const gpa5 = percent / 20;
+
+            text += `\n📊 *المعدل المئوي:* ${percent.toFixed(3)}%\n`;
+            text += `⭐ *المعدل من 5.0:* ${gpa5.toFixed(2)}\n`;
+            text += `📈 *التأثير التراكمي (5%):* ${(percent * 0.05).toFixed(3)}%\n`;
+
+            fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: user.id, text: text, parse_mode: 'Markdown' })
+            }).then(r => r.json()).then(d => {
+                if(d.ok) { 
+                    showNotification("تم الإرسال لدردشة البوت", "ph-check-circle");
+                    setTimeout(() => tg.close(), 1500);
+                } else throw new Error(d.description);
+            }).catch(() => {
+                document.getElementById('send-btn-icon').className = "ph-bold ph-paper-plane-right text-2xl";
+                document.getElementById('send-btn-text').innerText = "تأكيد وإرسال الان";
+                btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+                showNotification("خطأ في الاتصال بالبوت", "ph-x-circle");
+            });
+        }
+
+        function closeSheet() {
+            document.querySelectorAll('.bottom-sheet').forEach(e => e.classList.remove('show'));
+            document.getElementById('sheet-overlay').classList.remove('show');
+        }
+
+        function resetData() {
+            if(confirm('هل أنت متأكد من تصفير السجل بأكمله؟')) {
+                localStorage.removeItem('mosul_med_pro'); location.reload();
+            }
+        }
+
+        window.onload = renderHome;
+    </script>
+</body>
+</html>
